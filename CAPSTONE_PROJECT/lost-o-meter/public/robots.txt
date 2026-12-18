@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /present/
+Disallow: /report/
+Allow: /
+Allow: /join/

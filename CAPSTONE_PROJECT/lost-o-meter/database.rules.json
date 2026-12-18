@@ -1,0 +1,79 @@
+{
+  "rules": {
+    "teachers": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid && auth.provider != 'anonymous'"
+      }
+    },
+    "lectures": {
+      ".read": "auth != null && query.orderByChild == 'teacher_id' && query.equalTo == auth.uid",
+      ".indexOn": ["teacher_id"],
+      "$lectureId": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.provider != 'anonymous' && (data.exists() ? data.child('teacher_id').val() == auth.uid : newData.child('teacher_id').val() == auth.uid)",
+        "teacher_id": {
+          ".validate": "newData.val() == auth.uid"
+        }
+      }
+    },
+    "sessions": {
+      ".read": "auth != null && query.orderByChild == 'teacher_id' && query.equalTo == auth.uid",
+      ".indexOn": ["teacher_id"],
+      "$sessionId": {
+        ".read": true,
+        ".write": "auth != null && auth.provider != 'anonymous' && (data.exists() ? data.child('teacher_id').val() == auth.uid : newData.child('teacher_id').val() == auth.uid)",
+        "teacher_id": {
+          ".validate": "newData.val() == auth.uid"
+        },
+        "status": {
+          ".validate": "newData.val() == 'DRAFT' || newData.val() == 'LIVE' || newData.val() == 'ENDED'"
+        },
+        "threshold_pct": {
+          ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 100"
+        }
+      }
+    },
+    "codes": {
+      "$joinCode": {
+        ".read": true,
+        ".write": "auth != null && !data.exists() && newData.isString() && root.child('sessions').child(newData.val()).child('teacher_id').val() == auth.uid"
+      }
+    },
+    "participants": {
+      "$sessionId": {
+        ".read": true,
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid && (root.child('sessions').child($sessionId).child('status').val() == 'LIVE' || root.child('sessions').child($sessionId).child('status').val() == 'DRAFT')",
+          ".validate": "newData.hasChildren(['participant_id', 'session_id', 'state', 'last_seen']) && newData.child('participant_id').val() == $uid && newData.child('session_id').val() == $sessionId && (newData.child('state').val() == 'IDLE' || newData.child('state').val() == 'LOST')"
+        }
+      }
+    },
+    "signals": {
+      "$sessionId": {
+        ".read": true,
+        "$pushId": {
+          ".write": "auth != null && !data.exists() && newData.child('participant_id').val() == auth.uid && root.child('sessions').child($sessionId).child('status').val() == 'LIVE'",
+          ".validate": "newData.hasChildren(['signal_id', 'participant_id', 'slide_id', 'type', 'created_at']) && (newData.child('type').val() == 'LOST' || newData.child('type').val() == 'GOT_IT' || newData.child('type').val() == 'STILL_LOST' || newData.child('type').val() == 'EXPIRED')"
+        }
+      }
+    },
+    "notes": {
+      "$sessionId": {
+        ".read": "auth != null && root.child('sessions').child($sessionId).child('teacher_id').val() == auth.uid",
+        "$pushId": {
+          ".write": "auth != null && ((!data.exists() && newData.child('participant_id').val() == auth.uid && root.child('sessions').child($sessionId).child('status').val() == 'LIVE') || (data.exists() && newData.exists() && root.child('sessions').child($sessionId).child('teacher_id').val() == auth.uid))",
+          ".validate": "newData.hasChildren(['participant_id', 'slide_id', 'text', 'created_at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 80 && (!data.exists() || (newData.child('text').val() == data.child('text').val() && newData.child('participant_id').val() == data.child('participant_id').val() && newData.child('slide_id').val() == data.child('slide_id').val()))"
+        }
+      }
+    },
+    "views": {
+      "$sessionId": {
+        ".read": true,
+        "$pushId": {
+          ".write": "auth != null && root.child('sessions').child($sessionId).child('teacher_id').val() == auth.uid"
+        }
+      }
+    }
+  }
+}
